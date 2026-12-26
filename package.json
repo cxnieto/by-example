@@ -1,0 +1,11 @@
+{
+  "name": "by-example",
+  "version": "0.1.0",
+  "description": "Fix a messy file by typing two rows of how you want it.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Christian Xavier Nieto",
+  "repository": "github:cxnieto/by-example",
+  "exports": "./src/synth.js",
+  "scripts": { "test": "node --test test/*.test.js", "eval": "node evals/run.js", "start": "npx serve ." }
+}

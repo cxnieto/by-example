@@ -11,7 +11,7 @@ Fix a messy file by typing the first results the way you want them. It works out
 1,240.5                 ->  $1,240.50
 ```
 
-Everything runs in the page. There is no server, no AI model and no upload, so it works with files you should not send anywhere.
+**[Try it](https://christian-nieto.vercel.app/by-example/index.html).** Everything runs in the page. There is no server, no AI model and no upload, so it works with files you should not send anywhere.
 
 ## Use it
 

@@ -38,6 +38,8 @@
     <label class="file">Open a file<input type="file" id="file" accept=".csv,.tsv,.txt,text/*"></label>
     <button id="paste">Paste data</button>
     <button id="add">Add a result column</button>
+    <button id="undo" disabled title="Ctrl+Z">Undo</button>
+    <button id="redo" disabled title="Ctrl+Y">Redo</button>
     <button id="csv" class="main" disabled>Download CSV</button>
     <button id="recipe" disabled>Save recipe</button>
     <label class="check"><input type="checkbox" id="header" checked> First row has names</label>
@@ -57,13 +59,30 @@ const SAMPLE = `Contact,Joined,Paid
 "Chen, wei",2026-01-15 08:00,99.9
 "ROJAS, eva",28 Feb 2026 16:10,"2,450"`;
 const worker = new Worker("./src/worker.js", { type: "module" });
-let raw = [], results = [], job = 0;
+let raw = [], results = [], job = 0, past = [], future = [];
+
+// Every change keeps what was typed before it. The rules are worked out again, so only the examples are kept.
+const typed = () => results.map(({ name, given }) => ({ name, given: new Map(given) }));
+const remember = (before = typed()) => (past.push({ raw, header: $("header").checked, typed: before }), past.length > 200 && past.shift(), (future = []), buttons());
+const buttons = () => (($("undo").disabled = !past.length), ($("redo").disabled = !future.length));
+function travel(from, to) {
+  if (!from.length) return;
+  to.push({ raw, header: $("header").checked, typed: typed() });
+  const then = from.pop();
+  raw = then.raw;
+  $("header").checked = then.header;
+  results = then.typed.map(({ name, given }) => Object.assign(column(name), { given }));
+  draw();
+  results.forEach((r, k) => r.given.size && ask(k));
+  buttons();
+}
 
 const names = () => ($("header").checked ? raw[0] : raw[0]?.map((_, i) => `column ${i + 1}`)) ?? [];
 const rows = () => raw.slice($("header").checked ? 1 : 0);
 const column = (name) => ({ name, given: new Map(), values: null, program: null, doubts: new Map(), words: [], id: 0 });
 
-function load(text) {
+function load(text, first) {
+  first || remember();
   raw = parse(text);
   results = [column("Result")];
   draw();
@@ -76,7 +95,9 @@ function draw() {
   results.forEach((r, k) => {
     const th = Object.assign(document.createElement("th"), { className: `out ${k ? "" : "first-out"}` });
     const input = Object.assign(document.createElement("input"), { className: "cell yours", value: r.name, ariaLabel: `Name of result column ${k + 1}` });
+    input.onfocus = () => (input.before = typed());
     input.oninput = () => (r.name = input.value);
+    input.onchange = () => remember(input.before);
     th.append(input);
     head.append(th);
   });
@@ -90,6 +111,7 @@ function draw() {
       input.dataset.at = `${k}:${i}`;
       input.onchange = () => {
         if (input.value === "" && !r.given.has(i)) return paint();
+        remember();
         input.value === "" ? r.given.delete(i) : r.given.set(i, input.value);
         ask(k);
       };
@@ -140,7 +162,7 @@ function paint() {
         const chips = box.appendChild(Object.assign(document.createElement("div"), { className: "chips" }));
         for (const option of first[1].slice(0, 6)) {
           const b = chips.appendChild(Object.assign(document.createElement("button"), { textContent: option || "(empty)" }));
-          b.onclick = () => (r.given.set(first[0], option), ask(k));
+          b.onclick = () => (remember(), r.given.set(first[0], option), ask(k));
         }
       }
     }
@@ -160,13 +182,23 @@ $("csv").onclick = () => {
 };
 $("recipe").onclick = () => save("recipe.json", JSON.stringify({ header: $("header").checked, columns: results.filter((r) => r.program).map(({ name, program }) => ({ name, program })) }, null, 1), "application/json");
 $("file").onchange = async (e) => e.target.files[0] && load(await e.target.files[0].text());
-$("header").onchange = () => { results.forEach((r) => (r.given.clear(), (r.values = r.program = null), r.doubts.clear())); draw(); };
-$("add").onclick = () => { results.push(column(`Result ${results.length + 1}`)); draw(); };
+$("header").onchange = () => { $("header").checked = !$("header").checked; remember(); $("header").checked = !$("header").checked; results.forEach((r) => (r.given.clear(), (r.values = r.program = null), r.doubts.clear())); draw(); };
+$("undo").onclick = () => travel(past, future);
+$("redo").onclick = () => travel(future, past);
+document.onkeydown = (e) => {
+  const key = e.key.toLowerCase(), typing = e.target.matches("textarea") || (e.target.matches("input.cell") && e.target.dirty);
+  if (!(e.ctrlKey || e.metaKey) || typing || (key !== "z" && key !== "y")) return;
+  e.preventDefault();
+  key === "y" || e.shiftKey ? travel(future, past) : travel(past, future);
+};
+document.oninput = (e) => (e.target.dirty = true);
+document.addEventListener("change", (e) => (e.target.dirty = false));
+$("add").onclick = () => { remember(); results.push(column(`Result ${results.length + 1}`)); draw(); };
 $("paste").onclick = () => $("dialog").showModal();
 $("dialog").onclose = () => $("dialog").returnValue === "ok" && $("text").value.trim() && load($("text").value);
 document.ondragover = (e) => e.preventDefault();
 document.ondrop = async (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) load(await f.text()); };
-load(SAMPLE);
+load(SAMPLE, true);
 </script>
 </body>
 </html>

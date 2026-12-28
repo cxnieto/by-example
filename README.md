@@ -25,6 +25,8 @@ npm start
 
 Open a CSV, type a result, press Enter. If yellow cells appear, pick the right answer for one of them: that is usually the second example it needs. The rule is shown in words so you can check it.
 
+Ctrl+Z undoes and Ctrl+Y does it again, also for a file opened by mistake.
+
 **Save recipe** keeps the rule. Next month, use it on the new file without opening the page:
 
 ```powershell

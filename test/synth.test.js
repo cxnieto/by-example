@@ -47,3 +47,8 @@ test("a program can be saved, read in words and used from the terminal", () => {
   assert.equal(out, "Short\r\nL. CHEN\r\n");
   assert.equal(run(JSON.parse(JSON.stringify(program)), ["Luis Chen"]), "L. CHEN");
 });
+test("thousands with points, and days that a month does not have", () => {
+  assert.equal(parseNumber("1.250.000"), 1250000);
+  assert.deepEqual(["2026-02-30", "31/04/2026", "29/02/2025"].map((d) => parseDate(d, "dmy")), [null, null, null]);
+  assert.equal(parseDate("29/02/2028", "dmy").d, 29);
+});

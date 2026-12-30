@@ -70,7 +70,9 @@ export function parseDate(text, order) {
   else if ((m = /\b(\d{4})(\d{2})(\d{2})\b/.exec(rest)) && +m[2] <= 12 && +m[3] <= 31) [y, mo, d] = [+m[1], +m[2], +m[3]];
   else if ((m = /\b(\d{2})(\d{2})(\d{4})\b/.exec(rest))) [mo, d, y] = order === "dmy" ? [+m[2], +m[1], +m[3]] : [+m[1], +m[2], +m[3]];
   else if (!time) return null;
-  if (mo !== undefined && (mo < 1 || mo > 12 || d < 1 || d > 31)) return null;
+  // Day 0 of the next month is the last one of this. Without a year, February may have 29.
+  if (mo !== undefined && (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y ?? 2000, mo, 0)).getUTCDate())) return null;
+  if (hour > 24 || time?.[2] > 59) return null;
   return { y, mo, d, h: hour, mi: time ? +time[2] : null, s: time?.[3] ? +time[3] : null };
 }
 const two = (n) => (n == null ? null : String(n).padStart(2, "0"));
@@ -91,7 +93,8 @@ export function parseNumber(text) {
   if (!m) return null;
   let digits = m[0].replace(/[^\d.,]/g, "").replace(/[.,]$/, "");
   const comma = digits.lastIndexOf(","), dot = digits.lastIndexOf(".");
-  if (comma > dot && (dot >= 0 || !/,\d{3}(,|$)/.test(digits))) digits = digits.replace(/\./g, "").replace(",", ".");
+  if (/^\d{1,3}(\.\d{3}){2,}$/.test(digits)) digits = digits.replaceAll(".", "");
+  else if (comma > dot && (dot >= 0 || !/,\d{3}(,|$)/.test(digits))) digits = digits.replace(/\./g, "").replace(",", ".");
   else digits = digits.replace(/,/g, "");
   const value = Number(digits);
   return Number.isFinite(value) ? (/^\(|-/.test(m[0]) ? -value : value) : null;
